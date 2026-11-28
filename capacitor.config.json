@@ -1,0 +1,9 @@
+{
+  "appId": "com.kingdomsofdarkness.game",
+  "appName": "ممالك الظلام",
+  "webDir": "www",
+  "backgroundColor": "#0b0714",
+  "server": {
+    "androidScheme": "https"
+  }
+}
