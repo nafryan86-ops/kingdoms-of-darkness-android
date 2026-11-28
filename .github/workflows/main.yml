@@ -1,0 +1,72 @@
+
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: تنزيل ملفات المشروع
+        uses: actions/checkout@v4
+
+      - name: إعداد Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: إعداد Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: العثور على المشروع
+        run: |
+          set -e
+          CFG=$(find . -maxdepth 3 -name capacitor.config.json -not -path './.git/*' -print -quit)
+          if [ -z "$CFG" ]; then
+            echo "لم يتم العثور على capacitor.config.json"
+            exit 1
+          fi
+          SRC=$(dirname "$CFG")
+          mkdir -p "$RUNNER_TEMP/app"
+          cp "$SRC"/* "$RUNNER_TEMP/app/" -r
+
+      - name: تثبيت المكتبات
+        working-directory: ${{ runner.temp }}/app
+        run: npm install --no-audit --no-fund
+
+      - name: تجهيز ملفات اللعبة
+        working-directory: ${{ runner.temp }}/app
+        run: node prepare.js
+
+      - name: إنشاء مشروع Android
+        working-directory: ${{ runner.temp }}/app
+        run: npx cap add android
+
+      - name: مزامنة الملفات
+        working-directory: ${{ runner.temp }}/app
+        run: npx cap sync android
+
+      - name: بناء APK
+        working-directory: ${{ runner.temp }}/app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --console=plain
+
+      - name: حفظ APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kingdoms-of-darkness-apk
+          path: ${{ runner.temp }}/app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
